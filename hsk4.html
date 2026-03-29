@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Hanzi Pit - HSK 4</title>
+
+    <!-- Hanzi Writer Library -->
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            transition: background 0.3s ease;
+        }
+
+        body.dark-mode {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        .container {
+            max-width: 650px;
+            width: 100%;
+        }
+
+        /* Theme Toggle Button */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        body.dark-mode .theme-toggle {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 15px;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 8px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+
+        .header .subtitle {
+            font-size: 0.75rem;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: white;
+            text-decoration: none;
+            font-size: 0.85rem;
+            margin-bottom: 10px;
+            opacity: 0.9;
+            transition: opacity 0.3s;
+        }
+
+        .back-link:hover {
+            opacity: 1;
+        }
+
+        .flashcard-container {
+            perspective: 1000px;
+            height: 650px;
+            cursor: pointer;
+        }
+
+        .flashcard {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            background: white;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            transition: background 0.3s ease, color 0.3s ease;
+            overflow-y: auto;
+        }
+
+        body.dark-mode .card-face {
+            background: #1e293b;
+            color: #e2e8f0;
+        }
+
+        body.dark-mode .hanzi-display {
+            color: #f1f5f9;
+        }
+
+        body.dark-mode .pinyin-display {
+            color: #60a5fa;
+        }
+
+        body.dark-mode .character-label {
+            color: #94a3b8;
+        }
+
+        body.dark-mode .writer-target {
+            background: #0f172a;
+            border-color: #475569;
+        }
+
+        body.dark-mode .writer-target.active {
+            background: #1e3a5f;
+            border-color: #60a5fa;
+        }
+
+        body.dark-mode .character-hint {
+            color: #94a3b8;
+        }
+
+        body.dark-mode .nav-btn {
+            background: #1e293b;
+            color: #e2e8f0;
+        }
+
+        body.dark-mode .nav-btn:hover {
+            background: #334155;
+        }
+
+        body.dark-mode .btn-secondary {
+            background: #475569;
+            color: #e2e8f0;
+        }
+
+        body.dark-mode .btn-secondary:hover:not(:disabled) {
+        }
+
+        body.dark-mode .meaning-vietnamese {
+            color: #ffffff !important;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background: #f8f9fa;
+        }
+
+        .hanzi-container {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 5px;
+        }
+
+        .hanzi-display {
+            font-size: 4rem;
+            color: #1a202c;
+            font-weight: bold;
+            letter-spacing: 8px;
+        }
+
+        .separator {
+            width: 2px;
+            height: 60px;
+            background: linear-gradient(to bottom, #667eea, #764ba2);
+            border-radius: 2px;
+        }
+
+        .traditional-display {
+            font-size: 4rem;
+            color: #718096;
+            font-weight: bold;
+            letter-spacing: 8px;
+            opacity: 0.8;
+        }
+
+        .traditional-label {
+            font-size: 0.7rem;
+            color: #a0aec0;
+            text-align: center;
+            margin-top: -10px;
+        }
+
+        .pinyin-display {
+            font-size: 1.4rem;
+            color: #5a67d8;
+            margin-bottom: 15px;
+            font-weight: 600;
+            letter-spacing: 2px;
+        }
+
+        /* Character Animation Containers */
+        .character-container {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 10px 0;
+        }
+
+        .character-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .column-label {
+            font-size: 0.65rem;
+            color: #4a5568;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        .character-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .character-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .character-box:hover {
+            transform: scale(1.08);
+        }
+
+        .character-label {
+            font-size: 0.6rem;
+            color: #4a5568;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .writer-target {
+            width: 70px;
+            height: 70px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 2px solid #1e293b;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .writer-target.active {
+            border-color: #3b82f6;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+            background: #eff6ff;
+        }
+
+        .status-box {
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin: 8px 0;
+            font-size: 0.8rem;
+            text-align: center;
+            max-width: 100%;
+            font-weight: 500;
+        }
+
+        .status-loading {
+            background: #fef3c7;
+            color: #92400e;
+            border: 2px solid #fcd34d;
+        }
+
+        .status-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 2px solid #6ee7b7;
+        }
+
+        .status-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 2px solid #fca5a5;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #2d3748;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #cbd5e0;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-primary {
+            background: #5a67d8;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #4c51bf;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(90, 103, 216, 0.4);
+        }
+
+        .card-back .meaning-label {
+            font-size: 0.75rem;
+            color: #4a5568;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .card-back .meaning-vietnamese {
+            font-size: 2.2rem;
+            color: #1a202c;
+            margin-bottom: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .pos-label {
+            font-size: 0.85rem;
+            color: #718096;
+            background: #f7fafc;
+            padding: 6px 14px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            font-weight: 500;
+            text-align: center;
+            max-width: 90%;
+            border: 1px solid #e2e8f0;
+        }
+
+        body.dark-mode .pos-label {
+            background: #334155;
+            color: #cbd5e1;
+            border-color: #475569;
+        }
+
+        .difficulty-buttons {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-again {
+            background: #fc8181;
+            color: white;
+        }
+
+        .btn-good {
+            background: #68d391;
+            color: white;
+        }
+
+        .btn-easy {
+            background: #63b3ed;
+            color: white;
+        }
+
+        .btn-again:hover {
+            background: #f56565;
+        }
+
+        .btn-good:hover {
+            background: #48bb78;
+        }
+
+        .btn-easy:hover {
+            background: #4299e1;
+        }
+
+        .btn-easy,
+        .btn-good,
+        .btn-again {
+            padding: 8px 16px;
+            font-size: 0.85rem;
+        }
+
+        .flip-hint {
+            position: absolute;
+            bottom: 8px;
+            color: #718096;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            gap: 10px;
+        }
+
+        .nav-btn {
+            flex: 1;
+            padding: 10px;
+            background: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            font-weight: 600;
+            color: #2d3748;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: #f7fafc;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .character-hint {
+            text-align: center;
+            color: #4a5568;
+            font-size: 0.75rem;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        @media (max-width: 640px) {
+            .hanzi-container {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .hanzi-display {
+                font-size: 3rem;
+                letter-spacing: 5px;
+            }
+
+            .separator {
+                width: 60px;
+                height: 2px;
+                background: linear-gradient(to right, #667eea, #764ba2);
+            }
+
+            .traditional-display {
+                font-size: 3rem;
+                letter-spacing: 5px;
+            }
+
+            .pinyin-display {
+                font-size: 1.2rem;
+            }
+
+            .card-back .meaning-vietnamese {
+                font-size: 2rem;
+            }
+
+            .writer-target {
+                width: 60px;
+                height: 60px;
+            }
+
+            .flashcard-container {
+                height: 580px;
+            }
+
+            .character-container {
+                gap: 10px;
+            }
+
+            .character-label {
+                font-size: 0.55rem;
+            }
+
+            .controls {
+                gap: 6px;
+            }
+
+            .btn {
+                padding: 8px 14px;
+                font-size: 0.85rem;
+            }
+
+            .navigation {
+                flex-wrap: wrap;
+            }
+
+            .nav-btn {
+                flex: 1 1 30%;
+                padding: 8px;
+                font-size: 0.8rem;
+            }
+        }
+
+
+        
+        }
+    
+
+@media (max-width: 480px) {
+            .header {
+                margin-bottom: 10px;
+            }
+
+@media (max-width: 380px) {
+            .hanzi-display {
+                font-size: 1.8rem;
+                letter-spacing: 2px;
+            }
+
+@media (max-width: 340px) {
+            .hanzi-display {
+                font-size: 1.6rem;
+                letter-spacing: 1px;
+            }
+
+/* Ensure glyphs are centered in boxes */
+        .writer-target {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .writer-target canvas {
+            display: block;
+            margin: auto;
+</style>
+</head>
+
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode">
+        <span id="theme-icon">🌙</span>
+    </button>
+
+    <div class="container">
+        <div class="header">
+            <a href="index.html" class="back-link">← Back to HSK Levels</a>
+            <h1>🕳️ The Hanzi Pit - HSK 4</h1>
+            <div class="subtitle">Escape one character at a time</div>
+        </div>
+
+        <div class="flashcard-container" onclick="flipCard()">
+            <div class="flashcard" id="flashcard">
+                <!-- Front -->
+                <div class="card-face card-front">
+                    <div class="hanzi-container">
+                        <div class="hanzi-display" id="hanzi">你好</div>
+                        <div class="separator" id="separator"></div>
+                        <div class="traditional-display" id="traditional"></div>
+                    </div>
+                    <div class="traditional-label" id="traditional-label"></div>
+                    <div class="pinyin-display" id="pinyin">nǐ hǎo</div>
+
+                    <!-- Individual Character Animation Boxes -->
+                    <div class="character-container" id="character-container" onclick="event.stopPropagation()">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+
+                    <div class="character-hint">💡 Click each character box to write strokes</div>
+
+                    <div id="status-box" class="status-box status-loading">
+                        🔄 Loading character data...
+                    </div>
+
+                    <div class="controls" onclick="event.stopPropagation()">
+                        <button class="btn btn-primary" id="animate-all-btn" onclick="writeAllCharacters()" disabled>
+                            🎬 Write All
+                        </button>
+                        <button class="btn btn-secondary" onclick="playSound()">
+                            🔊 Sound
+                        </button>
+                    </div>
+                    <div class="flip-hint">Click card to flip</div>
+                </div>
+
+                <!-- Back -->
+                <div class="card-face card-back">
+                    <div class="hanzi-container">
+                        <div class="hanzi-display" id="hanzi-back" style="font-size: 3.5rem;">你好</div>
+                        <div class="separator" style="height: 45px;"></div>
+                        <div class="traditional-display" id="traditional-back" style="font-size: 3.5rem;"></div>
+                    </div>
+                    <div class="pinyin-display" id="pinyin-back" style="font-size: 1.2rem;">nǐ hǎo</div>
+                    <div class="meaning-label">English Meaning</div>
+                    <div class="meaning-vietnamese" id="meaning">Xin chào</div>
+                    <div class="pos-label" id="pos-label"></div>
+                    <div class="difficulty-buttons" onclick="event.stopPropagation()">
+                        <button class="btn btn-again" onclick="nextCard(0)">❌ Again</button>
+                        <button class="btn btn-good" onclick="nextCard(1)">😊 Good</button>
+                        <button class="btn btn-easy" onclick="nextCard(2)">😎 Easy</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="navigation">
+            <button class="nav-btn" onclick="previousCard()">← Previous</button>
+            <button class="nav-btn" onclick="shuffleCards()">🔀 Shuffle</button>
+            <button class="nav-btn" onclick="nextCard(1)">Next →</button>
+        </div>
+    </div>
+
+    <script>
+        // Parts of Speech decoder
+        const posMap = {
+            'a': 'adjective', 'ad': 'adjective as adverbial', 'ag': 'adjective morpheme',
+            'an': 'adjective with nominal function', 'b': 'non-predicate adjective',
+            'c': 'conjunction', 'd': 'adverb', 'dg': 'adverb morpheme',
+            'e': 'interjection', 'f': 'directional locality', 'g': 'morpheme',
+            'h': 'prefix', 'i': 'idiom', 'j': 'abbreviation', 'k': 'suffix',
+            'l': 'fixed expressions', 'm': 'numeral', 'mg': 'numeric morpheme',
+            'n': 'common noun', 'ng': 'noun morpheme', 'nr': 'personal name',
+            'ns': 'place name', 'nt': 'organization name', 'nx': 'nominal character string',
+            'nz': 'other proper noun', 'o': 'onomatopoeia', 'p': 'preposition',
+            'q': 'classifier', 'r': 'pronoun', 'rg': 'pronoun morpheme',
+            's': 'space word', 't': 'time word', 'tg': 'time word morpheme',
+            'u': 'auxiliary', 'v': 'verb', 'vd': 'verb as adverbial',
+            'vg': 'verb morpheme', 'vn': 'verb with nominal function',
+            'w': 'symbol and non-sentential punctuation', 'x': 'unclassified items',
+            'y': 'modal particle', 'z': 'descriptive'
+        };
+
+        function decodePos(posArray) {
+            if (!posArray || posArray.length === 0) return '';
+            return posArray.map(code => posMap[code] || code).join(', ');
+        }
+
+        let vocabulary = [];
+        let currentIndex = 0;
+        let writers = {};
+        let traditionalWriters = {};
+        let characterDataCache = {};
+        let loadedCount = 0;
+        let totalCharacters = 0;
+        let currentCard = null;
+
+        // Load HSK1 data from JSON
+        fetch('wordlists/hsk4.json')
+            .then(response => response.json())
+            .then(data => {
+                // Parse hsk4.json into vocabulary format
+                vocabulary = data.map(item => {
+                    const firstForm = item.forms[0] || {};
+                    return {
+                        hanzi: item.simplified,
+                        traditional: firstForm.traditional || item.simplified,
+                        pinyin: firstForm.transcriptions?.pinyin || '',
+                        meaning: firstForm.meanings?.[0] || '',
+                        pos: item.pos || []
+                    };
+                });
+
+                loadCard(currentIndex);
+            })
+            .catch(error => {
+                console.error('Error loading HSK1 data:', error);
+                document.getElementById('status-box').textContent = '❌ Error loading data';
+                document.getElementById('status-box').className = 'status-box status-error';
+            });
+
+        // Status box helper
+        function setStatus(message, type) {
+            const box = document.getElementById('status-box');
+            const btn = document.getElementById('animate-all-btn');
+
+            box.textContent = message;
+            box.className = 'status-box';
+
+            if (type === 'loading') {
+                box.classList.add('status-loading');
+                btn.disabled = true;
+            } else if (type === 'success') {
+                box.classList.add('status-success');
+                btn.disabled = false;
+            } else if (type === 'error') {
+                box.classList.add('status-error');
+                btn.disabled = true;
+            }
+        }
+
+        // Split hanzi into individual characters and create animation boxes
+        function createCharacterBoxes(card) {
+            const container = document.getElementById('character-container');
+            container.innerHTML = '';
+            writers = {};
+            traditionalWriters = {};
+
+            const simplifiedChars = card.hanzi.split('');
+            const hasTraditional = card.traditional && card.traditional !== card.hanzi;
+            const traditionalChars = hasTraditional
+                ? card.traditional.split('')
+                : [];
+
+            // Count only the boxes we actually create
+            totalCharacters = simplifiedChars.length + traditionalChars.length;
+            loadedCount = 0;
+            currentCard = card;
+
+            // Create simplified column
+            const simpColumn = document.createElement('div');
+            simpColumn.className = 'character-column';
+
+            const simpLabel = document.createElement('div');
+            simpLabel.className = 'column-label';
+            simpLabel.textContent = 'Simplified';
+            simpColumn.appendChild(simpLabel);
+
+            const simpRow = document.createElement('div');
+            simpRow.className = 'character-row';
+
+            simplifiedChars.forEach((char, index) => {
+                const box = createCharacterBox(char, index, 'simp');
+                simpRow.appendChild(box);
+            });
+
+            simpColumn.appendChild(simpRow);
+            container.appendChild(simpColumn);
+
+            // Create traditional column (only if different)
+            if (hasTraditional) {
+                const tradColumn = document.createElement('div');
+                tradColumn.className = 'character-column';
+
+                const tradLabel = document.createElement('div');
+                tradLabel.className = 'column-label';
+                tradLabel.textContent = 'Traditional';
+                tradColumn.appendChild(tradLabel);
+
+                const tradRow = document.createElement('div');
+                tradRow.className = 'character-row';
+
+                traditionalChars.forEach((char, index) => {
+                    const box = createCharacterBox(char, index, 'trad');
+                    tradRow.appendChild(box);
+                });
+
+                tradColumn.appendChild(tradRow);
+                container.appendChild(tradColumn);
+            }
+
+            // Load character data after DOM is ready
+            setTimeout(() => {
+                simplifiedChars.forEach((char, index) => {
+                    loadCharacterData(char, index, 'simp');
+                });
+
+                if (hasTraditional) {
+                    traditionalChars.forEach((char, index) => {
+                        loadCharacterData(char, index, 'trad');
+                    });
+                }
+            }, 100);
+        }
+
+        function createCharacterBox(char, index, type) {
+            const box = document.createElement('div');
+            box.className = 'character-box';
+            box.onclick = (e) => {
+                e.stopPropagation();
+                writeCharacter(char, type, index);
+            };
+
+            const label = document.createElement('div');
+            label.className = 'character-label';
+            label.textContent = `Glyph ${index + 1}`;
+
+            const target = document.createElement('div');
+            target.className = 'writer-target';
+            target.id = `writer-${type}-${index}`;
+            target.dataset.char = char;
+
+            box.appendChild(label);
+            box.appendChild(target);
+            return box;
+        }
+
+        // Load data for ONE character at a time
+        async function loadCharacterData(char, index, type) {
+            const targetId = `writer-${type}-${index}`;
+            const target = document.getElementById(targetId);
+
+            if (!target) {
+                console.error(`❌ Target element not found: ${targetId}. Retrying...`);
+                // Retry after a short delay
+                setTimeout(() => {
+                    const retryTarget = document.getElementById(targetId);
+                    if (retryTarget) {
+                        loadCharacterData(char, index, type);
+                    } else {
+                        console.error(`❌ Target still not found: ${targetId}`);
+                        loadedCount++;
+                        updateDebugStatus();
+                    }
+                }, 100);
+                return;
+            }
+
+            if (characterDataCache[char]) {
+                console.log(`✓ Using cached data for: ${char}`);
+                createWriter(targetId, char, characterDataCache[char], type, index);
+                return;
+            }
+
+            try {
+                console.log(`🔍 Loading character: ${char}`);
+                const data = await HanziWriter.loadCharacterData(char);
+
+                console.log(`✓ Loaded data for: ${char}`);
+                characterDataCache[char] = data;
+                createWriter(targetId, char, data, type, index);
+
+            } catch (error) {
+                console.error(`❌ Failed to load ${char}:`, error);
+                target.style.background = '#fee2e2';
+                target.style.borderColor = '#c53030';
+                target.innerHTML = `<div style="font-size: 2rem; color: #c53030; display: flex; align-items: center; justify-content: center; height: 100%;">${char}</div>`;
+
+                loadedCount++;
+                updateDebugStatus();
+            }
+        }
+
+        // Create writer with VISIBLE colors
+        function createWriter(targetId, char, data, type, index) {
+            const target = document.getElementById(targetId);
+            if (!target) {
+                console.error(`❌ Target element not found in createWriter: ${targetId}`);
+                loadedCount++;
+                updateDebugStatus();
+                return;
+            }
+
+            try {
+                console.log(`🎨 Creating writer for ${char} (${type}_${index}) in ${targetId}`);
+
+                const writer = HanziWriter.create(targetId, char, {
+                    width: 60,
+                    height: 60,
+                    padding: 5,
+                    showOutline: true,
+                    strokeAnimationSpeed: 1.2,
+                    delayBetweenStrokes: 300,
+                    delayBetweenLoops: 500,
+
+                    strokeColor: '#3b82f6',
+                    radicalColor: '#3b82f6',
+                    outlineColor: '#e2e8f0',
+
+                    drawingWidth: 5,
+                    outlineWidth: 1.5,
+
+                    animationFadeDuration: 0,
+                    renderer: 'svg'
+                });
+
+                // Verify writer was created successfully
+                if (!writer) {
+                    throw new Error('Writer returned null');
+                }
+
+                const key = `${type}_${index}`;
+                if (type === 'simp') {
+                    writers[key] = writer;
+                    console.log(`✓ Simplified writer stored: ${key}`);
+                } else {
+                    traditionalWriters[key] = writer;
+                    console.log(`✓ Traditional writer stored: ${key}`);
+                }
+
+                loadedCount++;
+                updateDebugStatus();
+
+            } catch (error) {
+                console.error(`❌ Failed to create writer for ${char}:`, error);
+                loadedCount++;
+                updateDebugStatus();
+            }
+        }
+
+        function updateDebugStatus() {
+            if (loadedCount >= totalCharacters) {
+                setStatus(`✓ All ${totalCharacters} character(s) ready! Click to animate`, 'success');
+            } else if (loadedCount > 0) {
+                setStatus(`⏳ Loading... ${loadedCount}/${totalCharacters}`, 'loading');
+            }
+        }
+
+        // Write ONE character
+        function writeCharacter(char, type, index) {
+            const key = `${type}_${index}`;
+            const allWriters = type === 'simp' ? writers : traditionalWriters;
+
+            if (allWriters[key]) {
+                const target = document.getElementById(`writer-${type}-${index}`);
+
+                document.querySelectorAll('.writer-target').forEach(t => t.classList.remove('active'));
+                if (target) target.classList.add('active');
+
+                setStatus(`🎬 Writing: ${char} (${type === 'simp' ? 'Simplified' : 'Traditional'})`, 'loading');
+
+                allWriters[key].animateCharacter({
+                    onComplete: function () {
+                        setStatus(`✓ ${char} complete!`, 'success');
+                    }
+                });
+            } else {
+                setStatus(`⚠️ ${char} not ready yet`, 'error');
+            }
+        }
+
+        // Write ALL characters in sequence
+        async function writeAllCharacters() {
+            const card = currentCard || vocabulary[currentIndex];
+
+            setStatus('🎬 Writing all characters...', 'loading');
+
+            // Write simplified characters first
+            const simplifiedChars = card.hanzi.split('');
+            for (let i = 0; i < simplifiedChars.length; i++) {
+                const char = simplifiedChars[i];
+                const key = `simp_${i}`;
+
+                document.querySelectorAll('.writer-target').forEach(t => t.classList.remove('active'));
+                const target = document.getElementById(`writer-simp-${i}`);
+                if (target) target.classList.add('active');
+
+                if (writers[key]) {
+                    await new Promise(resolve => {
+                        writers[key].animateCharacter({
+                            onComplete: resolve
+                        });
+                    });
+                    await new Promise(resolve => setTimeout(resolve, 400));
+                }
+            }
+
+            // Write traditional characters (if different)
+            if (card.traditional && card.traditional !== card.hanzi) {
+                const traditionalChars = card.traditional.split('');
+                for (let i = 0; i < traditionalChars.length; i++) {
+                    const char = traditionalChars[i];
+                    const key = `trad_${i}`;
+
+                    document.querySelectorAll('.writer-target').forEach(t => t.classList.remove('active'));
+                    const target = document.getElementById(`writer-trad-${i}`);
+                    if (target) target.classList.add('active');
+
+                    if (traditionalWriters[key]) {
+                        await new Promise(resolve => {
+                            traditionalWriters[key].animateCharacter({
+                                onComplete: resolve
+                            });
+                        });
+                        await new Promise(resolve => setTimeout(resolve, 400));
+                    }
+                }
+            }
+
+            setStatus('✓ All characters written!', 'success');
+        }
+
+        function playSound() {
+            const card = vocabulary[currentIndex];
+            const msg = new SpeechSynthesisUtterance(card.hanzi);
+            msg.lang = 'zh-CN';
+            msg.rate = 0.7;
+            speechSynthesis.speak(msg);
+        }
+
+        function flipCard() {
+            document.getElementById('flashcard').classList.toggle('flipped');
+        }
+
+        function loadCard(index) {
+            const card = vocabulary[index];
+
+            // Front
+            document.getElementById('hanzi').textContent = card.hanzi;
+            document.getElementById('pinyin').textContent = card.pinyin;
+
+            // Traditional (only if different from simplified)
+            const traditionalEl = document.getElementById('traditional');
+            const traditionalLabel = document.getElementById('traditional-label');
+            const separator = document.getElementById('separator');
+
+            if (card.traditional && card.traditional !== card.hanzi) {
+                traditionalEl.textContent = card.traditional;
+                traditionalEl.style.display = 'block';
+                traditionalLabel.textContent = 'Traditional';
+                traditionalLabel.style.display = 'block';
+                separator.style.display = 'block';
+            } else {
+                traditionalEl.style.display = 'none';
+                traditionalLabel.style.display = 'none';
+                separator.style.display = 'none';
+            }
+
+            // Back
+            document.getElementById('hanzi-back').textContent = card.hanzi;
+            document.getElementById('pinyin-back').textContent = card.pinyin;
+            document.getElementById('traditional-back').textContent = card.traditional && card.traditional !== card.hanzi ? card.traditional : '';
+            document.getElementById('meaning').textContent = card.meaning;
+
+            // POS label
+            const posLabel = document.getElementById('pos-label');
+            const posText = decodePos(card.pos);
+            if (posText) {
+                posLabel.textContent = posText;
+                posLabel.style.display = 'block';
+            } else {
+                posLabel.style.display = 'none';
+            }
+
+
+            document.getElementById('flashcard').classList.remove('flipped');
+
+            setTimeout(() => createCharacterBoxes(card), 100);
+        }
+
+        function nextCard(difficulty) {
+            currentIndex = (currentIndex + 1) % vocabulary.length;
+            loadCard(currentIndex);
+        }
+
+        function previousCard() {
+            currentIndex = (currentIndex - 1 + vocabulary.length) % vocabulary.length;
+            loadCard(currentIndex);
+        }
+
+        function shuffleCards() {
+            for (let i = vocabulary.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [vocabulary[i], vocabulary[j]] = [vocabulary[j], vocabulary[i]];
+            }
+            currentIndex = 0;
+            loadCard(currentIndex);
+        }
+
+        // Theme toggle
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            document.getElementById('theme-icon').textContent = isDark ? '☀️' : '🌙';
+            localStorage.setItem('hanzi-theme', isDark ? 'dark' : 'light');
+        }
+
+        // Load saved theme preference
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('hanzi-theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+                document.getElementById('theme-icon').textContent = '☀️';
+            }
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function (e) {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                flipCard();
+            } else if (e.code === 'ArrowRight') {
+                nextCard(1);
+            } else if (e.code === 'ArrowLeft') {
+                previousCard();
+            } else if (e.code === 'KeyA') {
+                writeAllCharacters();
+            } else if (e.code === 'KeyD') {
+                toggleTheme();
+            }
+        });
+
+        // Initialize
+        window.addEventListener('load', function () {
+            loadTheme();
+        });
+    </script>
+</body>
+
+</html>

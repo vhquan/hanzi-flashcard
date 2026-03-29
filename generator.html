@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vocabulary Generator</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 300px;
+            font-family: monospace;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: #5a67d8;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            background: #4c51bf;
+        }
+
+        .btn-secondary {
+            background: #718096;
+        }
+
+        .btn-secondary:hover {
+            background: #4a5568;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d1fae5;
+            color: #065f46;
+            display: block;
+        }
+
+        .status.error {
+            background: #fee2e2;
+            color: #991b1b;
+            display: block;
+        }
+
+        .info {
+            background: #e0e7ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .info code {
+            background: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-box {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+        }
+
+        .stat-box .number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #5a67d8;
+        }
+
+        .stat-box .label {
+            font-size: 12px;
+            color: #718096;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>📝 Vocabulary Generator</h1>
+        <p>Edit your vocabulary in CSV format below, then click "Generate vocabulary.js"</p>
+
+        <div class="info">
+            <strong>Format:</strong> <code>hanzi,pinyin,meaning</code> (one word per line, first line is header)<br>
+            <strong>Example:</strong> <code>你好,nǐ hǎo,Xin chào</code>
+        </div>
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="number" id="wordCount">0</div>
+                <div class="label">Total Words</div>
+            </div>
+            <div class="stat-box">
+                <div class="number" id="fileSize">0 KB</div>
+                <div class="label">Est. File Size</div>
+            </div>
+            <div class="stat-box">
+                <div class="number" id="loadTime">~0ms</div>
+                <div class="label">Est. Load Time</div>
+            </div>
+        </div>
+
+        <textarea id="csvInput" placeholder="hanzi,pinyin,meaning
+你好,nǐ hǎo,Xin chào
+谢谢,xièxie,Cảm ơn
+再见,zàijiàn,Tạm biệt"></textarea>
+
+        <div style="margin-top: 20px;">
+            <button class="btn" onclick="generateFiles()">💾 Generate vocabulary.js</button>
+            <button class="btn btn-secondary" onclick="loadCurrent()">📂 Load Current</button>
+            <button class="btn btn-secondary" onclick="loadExample()">📖 Load Example</button>
+        </div>
+
+        <div id="status" class="status"></div>
+    </div>
+
+    <script>
+        // Valid pinyin syllables (without tones) - global scope
+        const validSyllables = new Set([
+            'a', 'ai', 'an', 'ang', 'ao',
+            'ba', 'bai', 'ban', 'bang', 'bao', 'bei', 'ben', 'beng', 'bi', 'bian', 'biao', 'bie', 'bin', 'bing', 'bo', 'bu',
+            'ca', 'cai', 'can', 'cang', 'cao', 'ce', 'ceng', 'cha', 'chai', 'chan', 'chang', 'chao', 'che', 'chen', 'cheng', 'chi', 'chong', 'chou', 'chu', 'chuai', 'chuan', 'chuang', 'chui', 'chun', 'chuo', 'ci', 'cong', 'cou', 'cu', 'cuan', 'cui', 'cun', 'cuo',
+            'da', 'dai', 'dan', 'dang', 'dao', 'de', 'dei', 'den', 'deng', 'di', 'dian', 'diao', 'die', 'ding', 'diu', 'dong', 'dou', 'du', 'duan', 'dui', 'dun', 'duo',
+            'e', 'ei', 'en', 'eng', 'er', 'ê',
+            'fa', 'fan', 'fang', 'fei', 'fen', 'feng', 'fo', 'fou', 'fu',
+            'ga', 'gai', 'gan', 'gang', 'gao', 'ge', 'gei', 'gen', 'geng', 'gong', 'gou', 'gu', 'gua', 'guai', 'guan', 'guang', 'gui', 'gun', 'guo',
+            'ha', 'hai', 'han', 'hang', 'hao', 'he', 'hei', 'hen', 'heng', 'hong', 'hou', 'hu', 'hua', 'huai', 'huan', 'huang', 'hui', 'hun', 'huo',
+            'ji', 'jia', 'jian', 'jiang', 'jiao', 'jie', 'jin', 'jing', 'jiong', 'jiu', 'ju', 'juan', 'jue', 'jun',
+            'ka', 'kai', 'kan', 'kang', 'kao', 'ke', 'kei', 'ken', 'keng', 'kong', 'kou', 'ku', 'kua', 'kuai', 'kuan', 'kuang', 'kui', 'kun', 'kuo',
+            'la', 'lai', 'lan', 'lang', 'lao', 'le', 'lei', 'leng', 'li', 'lia', 'lian', 'liang', 'liao', 'lie', 'lin', 'ling', 'liu', 'long', 'lou', 'lu', 'lv', 'luan', 'lve', 'lun', 'luo',
+            'ma', 'mai', 'man', 'mang', 'mao', 'me', 'mei', 'men', 'meng', 'mi', 'mian', 'miao', 'mie', 'min', 'ming', 'miu', 'mo', 'mou', 'mu',
+            'na', 'nai', 'nan', 'nang', 'nao', 'ne', 'nei', 'nen', 'neng', 'ni', 'nian', 'niang', 'niao', 'nie', 'nin', 'ning', 'niu', 'nong', 'nou', 'nu', 'nv', 'nuan', 'nve', 'nuo',
+            'o', 'ou',
+            'pa', 'pai', 'pan', 'pang', 'pao', 'pei', 'pen', 'peng', 'pi', 'pian', 'piao', 'pie', 'pin', 'ping', 'po', 'pou', 'pu',
+            'qi', 'qia', 'qian', 'qiang', 'qiao', 'qie', 'qin', 'qing', 'qiong', 'qiu', 'qu', 'quan', 'que', 'qun',
+            'ran', 'rang', 'rao', 're', 'ren', 'reng', 'ri', 'rong', 'rou', 'ru', 'ruan', 'rui', 'run', 'ruo',
+            'sa', 'sai', 'san', 'sang', 'sao', 'se', 'sen', 'seng', 'sha', 'shai', 'shan', 'shang', 'shao', 'she', 'shei', 'shen', 'sheng', 'shi', 'shou', 'shu', 'shua', 'shuai', 'shuan', 'shuang', 'shui', 'shun', 'shuo', 'si', 'song', 'sou', 'su', 'suan', 'sui', 'sun', 'suo',
+            'ta', 'tai', 'tan', 'tang', 'tao', 'te', 'teng', 'ti', 'tian', 'tiao', 'tie', 'ting', 'tong', 'tou', 'tu', 'tuan', 'tui', 'tun', 'tuo',
+            'wa', 'wai', 'wan', 'wang', 'wei', 'wen', 'weng', 'wo', 'wu',
+            'xi', 'xia', 'xian', 'xiang', 'xiao', 'xie', 'xin', 'xing', 'xiong', 'xiu', 'xu', 'xuan', 'xue', 'xun',
+            'ya', 'yan', 'yang', 'yao', 'ye', 'yi', 'yin', 'ying', 'yo', 'yong', 'you', 'yu', 'yuan', 'yue', 'yun',
+            'za', 'zai', 'zan', 'zang', 'zao', 'ze', 'zei', 'zen', 'zeng', 'zha', 'zhai', 'zhan', 'zhang', 'zhao', 'zhe', 'zhei', 'zhen', 'zheng', 'zhi', 'zhong', 'zhou', 'zhu', 'zhua', 'zhuai', 'zhuan', 'zhuang', 'zhui', 'zhun', 'zhuo', 'zi', 'zong', 'zou', 'zu', 'zuan', 'zui', 'zun', 'zuo',
+            // Special standalone finals
+            'ü', 'v'
+        ]);
+
+        function loadCurrent() {
+            fetch('vocabulary.csv?t=' + Date.now())  // Add cache-busting
+                .then(r => {
+                    if (!r.ok) throw new Error('File not found');
+                    return r.text();
+                })
+                .then(text => {
+                    console.log('Loaded CSV content:');
+                    console.log(text);
+                    console.log('Lines:', text.split('\n').length);
+                    document.getElementById('csvInput').value = text;
+                    updateStats();
+                    showStatus('✓ Loaded vocabulary.csv (' + text.split('\n').length - 1 + ' words)', 'success');
+                })
+                .catch(err => {
+                    console.error('Load error:', err);
+                    showStatus('⚠️ Could not load vocabulary.csv<br>' + err.message, 'error');
+                });
+        }
+
+        function loadExample() {
+            const example = `hanzi,pinyin,meaning
+你好,nǐ hǎo,Xin chào
+谢谢,xièxie,Cảm ơn
+再见,zàijiàn,Tạm biệt
+朋友,péngyou,Bạn bè
+学习,xuéxí,Học tập
+中国,zhōngguó,Trung Quốc
+人民,rénmín,Nhân dân
+世界,shìjiè,Thế giới
+时间,shíjiān,Thời gian
+工作,gōngzuò,Công việc`;
+            document.getElementById('csvInput').value = example;
+            updateStats();
+            showStatus('✓ Loaded example vocabulary', 'success');
+        }
+
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            const data = [];
+            const errors = [];
+
+            console.log('Total lines:', lines.length);
+            console.log('First line (header):', lines[0]);
+
+            for (let i = 1; i < lines.length; i++) { // Skip header
+                const line = lines[i].trim();
+                if (!line) continue; // Skip empty lines
+
+                // Split by both Chinese comma (,) and English comma (,)
+                const values = line.split(/[,,]/).map(v => v.trim());
+                console.log(`Line ${i + 1}: "${line}" -> ${values.length} parts:`, values);
+
+                if (values.length >= 3) {
+                    data.push({
+                        hanzi: values[0],
+                        pinyin: values[1],
+                        meaning: values.slice(2).join(',') // Handle meanings with commas
+                    });
+                } else {
+                    errors.push(`Line ${i + 1}: Only ${values.length} columns - "${line}"`);
+                }
+            }
+
+            if (errors.length > 0) {
+                console.error('Parse errors:', errors);
+            }
+
+            return data;
+        }
+
+        // Validate and parse CSV with basic error checking
+        function validateAndParse(csv) {
+            const lines = csv.trim().split('\n');
+            const data = [];
+            const errors = [];
+            const warnings = [];
+            const seen = new Set();
+
+            // Check 1: Header validation
+            const header = lines[0].toLowerCase().trim();
+            if (!header.includes('hanzi') || !header.includes('pinyin') || !header.includes('meaning')) {
+                return {
+                    valid: false,
+                    data: [],
+                    warnings: [],
+                    error: `❌ <strong>Invalid header!</strong><br>
+                        Expected: <code>hanzi,pinyin,meaning</code><br>
+                        Found: <code>${lines[0]}</code><br><br>
+                        Make sure the first line contains: hanzi, pinyin, and meaning columns`
+                };
+            }
+
+            // Check 2: Minimum data rows
+            const dataLines = lines.slice(1).filter(l => l.trim());
+            if (dataLines.length === 0) {
+                return {
+                    valid: false,
+                    data: [],
+                    warnings: [],
+                    error: `❌ <strong>No data found!</strong><br>
+                        File has header but no vocabulary words.<br>
+                        Add at least one word after the header line.`
+                };
+            }
+
+            // Check 3: Parse and validate each row
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                const values = line.split(/[,,]/).map(v => v.trim());
+
+                if (values.length < 3) {
+                    errors.push(`<strong>Line ${i + 1}:</strong> Only ${values.length} column(s) - needs 3 (hanzi, pinyin, meaning)`);
+                    continue;
+                }
+
+                const hanzi = values[0];
+                const pinyin = values[1];
+                const meaning = values.slice(2).join(',');
+
+                // Check for empty fields
+                if (!hanzi) {
+                    errors.push(`<strong>Line ${i + 1}:</strong> Missing hanzi character`);
+                    continue;
+                }
+                if (!pinyin) {
+                    errors.push(`<strong>Line ${i + 1}:</strong> Missing pinyin`);
+                    continue;
+                }
+                if (!meaning) {
+                    errors.push(`<strong>Line ${i + 1}:</strong> Missing meaning`);
+                    continue;
+                }
+
+                // Check for duplicates
+                const key = `${hanzi}|${pinyin}`;
+                if (seen.has(key)) {
+                    warnings.push(`<strong>Line ${i + 1}:</strong> Duplicate entry "${hanzi}" (${pinyin}) - skipping`);
+                    continue;
+                }
+                seen.add(key);
+
+                data.push({ hanzi, pinyin, meaning });
+            }
+
+            // Check 4: Too many errors
+            if (errors.length > 0) {
+                let errorHtml = errors.map(e => `<li>${e}</li>`).join('');
+                return {
+                    valid: false,
+                    data: [],
+                    warnings: [],
+                    error: `❌ <strong>Found ${errors.length} error(s):</strong><ul>${errorHtml}</ul>`
+                };
+            }
+
+            // Check 5: Very large dataset warning
+            if (data.length > 5000) {
+                warnings.push(`<strong>Large dataset:</strong> ${data.length} words may cause slow page load (>3s)`);
+            }
+
+            return {
+                valid: true,
+                data,
+                warnings
+            };
+        }
+
+        // Validate Hanzi characters
+        function validateHanzi(hanzi) {
+            // Check if contains valid CJK characters
+            const cjkRegex = /^[\u4e00-\u9fff]+$/;
+
+            if (!cjkRegex.test(hanzi)) {
+                // Check if it's mixed
+                const hasChinese = /[\u4e00-\u9fff]/.test(hanzi);
+                const hasInvalid = /[^\u4e00-\u9fff]/.test(hanzi);
+
+                if (hasInvalid && hasChinese) {
+                    return { valid: false, error: `"${hanzi}" contains non-Chinese characters` };
+                } else if (!hasChinese) {
+                    return { valid: false, error: `"${hanzi}" doesn't appear to be Chinese characters` };
+                }
+            }
+
+            // Check length (most words are 1-4 characters)
+            if (hanzi.length > 6) {
+                return { valid: false, error: `"${hanzi}" seems too long (${hanzi.length} characters)` };
+            }
+
+            return { valid: true };
+        }
+
+        // Validate Pinyin with tones
+        function validatePinyin(pinyin) {
+            // Remove tone marks and convert to lowercase for validation
+            let pinyinClean = pinyin.toLowerCase()
+                .replace(/[āáǎà]/g, 'a')
+                .replace(/[ēéěè]/g, 'e')
+                .replace(/[īíǐì]/g, 'i')
+                .replace(/[ōóǒò]/g, 'o')
+                .replace(/[ūúǔù]/g, 'u')
+                .replace(/[ǖǘǚǜ]/g, 'ü')  // Convert ü with tones to ü
+                .replace(/[1-5]/g, ''); // Remove numeric tones
+
+            // Handle special case: ü after j, q, x is written as u but pronounced as ü
+            // So we need to handle both ü and v (common substitute)
+            pinyinClean = pinyinClean.replace(/v/g, 'ü');
+
+            // Remove special characters that might be in pinyin (like apostrophe in nǚ'ér)
+            pinyinClean = pinyinClean.replace(/'/g, '');
+
+            // Split by spaces for multi-syllable words
+            let syllables = pinyinClean.split(/\s+/).filter(s => s);
+
+            // If no spaces and more than one possible syllable (length > 3), try to split
+            if (syllables.length === 1 && syllables[0].length > 3) {
+                syllables = splitIntoSyllables(syllables[0]);
+            }
+
+            if (syllables.length === 0) {
+                return { valid: false, error: 'Empty pinyin' };
+            }
+
+            const invalidSyllables = [];
+
+            for (let syllable of syllables) {
+                // Remove punctuation
+                syllable = syllable.replace(/[^a-zü:]/g, '');
+
+                if (!syllable) continue;
+
+                // Check against valid syllables
+                if (!validSyllables.has(syllable) && syllable !== 'm' && syllable !== 'n' && syllable !== 'ng') {
+                    invalidSyllables.push(syllable);
+                }
+            }
+
+            if (invalidSyllables.length > 0) {
+                return {
+                    valid: false,
+                    error: `Invalid pinyin syllable(s): "${invalidSyllables.join(', ')}". Check spelling.`
+                };
+            }
+
+            return { valid: true };
+        }
+
+        // Try to split concatenated pinyin into syllables
+        function splitIntoSyllables(pinyin) {
+            const syllables = [];
+            let remaining = pinyin;
+
+            // Greedy matching - try longest match first
+            while (remaining.length > 0) {
+                let found = false;
+
+                // Try lengths from 6 down to 1 (zhong is 5, guang is 5, lve is 3)
+                for (let len = Math.min(6, remaining.length); len >= 1; len--) {
+                    const test = remaining.substring(0, len);
+                    // Also check with v instead of ü for matching
+                    const testV = test.replace(/ü/g, 'v');
+                    if (validSyllables.has(test) || validSyllables.has(testV)) {
+                        syllables.push(test);
+                        remaining = remaining.substring(len);
+                        found = true;
+                        break;
+                    }
+                }
+
+                // If no syllable found, take one character and continue
+                if (!found) {
+                    syllables.push(remaining[0]);
+                    remaining = remaining.substring(1);
+                }
+            }
+
+            return syllables;
+        }
+
+        function updateStats() {
+            const csv = document.getElementById('csvInput').value;
+            const vocabulary = parseCSV(csv);
+            const estimatedSize = new Blob([JSON.stringify(vocabulary)]).size;
+
+            document.getElementById('wordCount').textContent = vocabulary.length;
+            document.getElementById('fileSize').textContent = (estimatedSize / 1024).toFixed(1) + ' KB';
+
+            // Rough estimate: 100KB loads in ~50ms on average connection
+            const loadTime = Math.round((estimatedSize / 1024) * 0.5);
+            document.getElementById('loadTime').textContent = '~' + loadTime + 'ms';
+        }
+
+        function generateFiles() {
+            const csv = document.getElementById('csvInput').value;
+
+            console.log('=== GENERATE FILES ===');
+            console.log('Raw CSV length:', csv.length);
+            console.log('First 200 chars:', csv.substring(0, 200));
+            console.log('Lines split:', csv.trim().split('\n').length);
+
+            if (!csv.trim()) {
+                showStatus('❌ Please enter vocabulary data', 'error');
+                return;
+            }
+
+            // Validate and parse
+            const validationResult = validateAndParse(csv);
+
+            if (!validationResult.valid) {
+                showStatus(validationResult.error, 'error');
+                return;
+            }
+
+            const vocabulary = validationResult.data;
+            const warnings = validationResult.warnings;
+            const totalLines = csv.trim().split('\n').length - 1; // Exclude header
+            const duplicatesRemoved = totalLines - vocabulary.length - warnings.length;
+
+            console.log('Parsed vocabulary:', vocabulary);
+            console.log('Vocabulary length:', vocabulary.length);
+
+            if (vocabulary.length === 0) {
+                showStatus('❌ No valid vocabulary data found after validation.', 'error');
+                return;
+            }
+
+            // Show warnings if any
+            if (warnings.length > 0) {
+                let warningHtml = warnings.map(w => `<li>${w}</li>`).join('');
+                showStatus(`⚠️ Warnings:<ul>${warningHtml}</ul>`, 'error');
+                // Don't return, just warn
+            }
+
+            // Generate vocabulary.js
+            const content = `// Auto-generated vocabulary file
+// Generated: ${new Date().toLocaleString()}
+// DO NOT EDIT - Use generator.html instead
+// Validation: ${vocabulary.length} words validated
+
+const vocabularyData = ${JSON.stringify(vocabulary, null, 4)};
+`;
+
+            // Also update CSV file
+            downloadFile('vocabulary.js', content);
+            downloadFile('vocabulary.csv', csv);
+
+            const estimatedSize = (new Blob([content]).size / 1024).toFixed(1);
+
+            let message = `✅ <strong>Validation passed!</strong> Generated vocabulary files.<br><br>
+                <strong>📊 Summary:</strong><br>
+                <ul>
+                    <li>✓ Total words: ${vocabulary.length}</li>
+                    <li>✓ File size: ${estimatedSize} KB</li>
+                    <li>✓ Duplicates removed: ${Math.max(0, duplicatesRemoved)}</li>
+                </ul><br>
+                📁 <strong>vocabulary.js</strong> (${estimatedSize} KB)<br>
+                📁 <strong>vocabulary.csv</strong> (editable source)<br><br>`;
+
+            if (warnings.length > 0) {
+                message += `<details>
+                    <summary style="cursor:pointer;color:#b45309">⚠️ ${warnings.length} warning(s) (click to expand)</summary>
+                    <ul style="margin-top:10px">${warnings.map(w => `<li>${w}</li>`).join('')}</ul>
+                </details><br>`;
+            }
+
+            if (vocabulary.length > 1000) {
+                message += `<strong>⚠️ Performance Warning:</strong> ${vocabulary.length} words may cause slow initial load.<br>
+                    Consider splitting into multiple files (e.g., by HSK level).`;
+            } else if (vocabulary.length > 500) {
+                message += `<strong>ℹ️ Note:</strong> ${vocabulary.length} words - load time should be acceptable.`;
+            } else {
+                message += `<strong>✓ Great!</strong> ${vocabulary.length} words will load quickly.`;
+            }
+
+            showStatus(message, 'success');
+        }
+
+        function downloadFile(filename, content) {
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.innerHTML = message;
+            status.className = `status ${type}`;
+        }
+
+        // Auto-update stats on typing
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('csvInput').addEventListener('input', updateStats);
+            loadExample();
+        });
+    </script>
+</body>
+
+</html>
